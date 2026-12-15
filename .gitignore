@@ -1,0 +1,17 @@
+# Archivos auxiliares de LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.set
+
+# PDFs compilados (comenta esta línea si quieres versionar tus PDFs)
+*.pdf
+
+# Archivos del sistema (macOS / Windows)
+.DS_Store
+Thumbs.db
+Desktop.ini

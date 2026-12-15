@@ -1,0 +1,50 @@
+% !TeX root = ../main.tex
+% Ejemplo 3: Transposición automática de acordes y tonalidad.
+% En este archivo los acordes están escritos en D (D - G - Bm7 - A - Em7/B),
+% pero transponer={+2} los convierte automáticamente a E (E - A - C#m7 - B - F#m7/C#).
+% Prueba cambiar transponer={+2} por {0}, {-2} o {+1} con preferir={bemoles}.
+\begin{cancion}[
+  artista={Banda de Prueba},
+  tono={D},
+  transponer={+2},
+  preferir={auto}
+]{LUCES DE ESCENARIO}
+\seccion{INTRO:}
+\acordes{[D - A/C# - Bm7 - G] x2}
+\nota{Escrita originalmente en D; compilada +2 semitonos (en E)}
+
+\separacion
+\seccion{VERSO 1:}
+\acordes{[D - G - Bm7 - A]}
+Si hoy la voz pide subir un tono entero
+no hace falta reescribir cada acorde a mano
+\acordes{[Em7/B - A7 - D]}
+basta cambiar un número en el encabezado
+
+\separacion
+\seccion{CORO:}
+\acordes{[G - A - F#m7 - Bm7]}
+Se transponen raíces, bajos y extensiones
+\acordes{[Em(add9) - A7sus4 - D]}
+respetando repeticiones como x2 y anotaciones
+
+\nuevacolumna
+
+\seccion{VERSO 2:}
+\acordes{[D - G - Bm7 - A]}
+Si prefieres bemoles en vez de sostenidos
+puedes escribir preferir=bemoles en la canción
+\acordes{[Em7/B - A7 - D]}
+o dejarlo en auto según la tonalidad
+
+\separacion
+\seccion{PUENTE:}
+\acordes{[Bm7 - F#m - G - D/F#]}
+También existe la transposición global en main.tex
+\acordes{[Em7 - A]}
+por si afinas toda la guitarra medio tono abajo
+
+\separacion
+\seccion{OUTRO:}
+\acordes{[D - A/C# - Bm7 - G - D]}
+\end{cancion}

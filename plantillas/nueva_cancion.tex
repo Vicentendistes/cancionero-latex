@@ -1,0 +1,47 @@
+% !TeX root = ../main.tex
+% Copia este archivo a canciones/nombre_de_tu_cancion.tex y edítalo.
+% Luego añade \input{canciones/nombre_de_tu_cancion} dentro de \setlist{...} en main.tex.
+%
+% Todos los metadatos entre corchetes son OPCIONALES.
+% Si no necesitas ninguno, puedes escribir simplemente: \begin{cancion}{TÍTULO}
+\begin{cancion}[
+  artista={Nombre del artista},
+  tono={G},
+  capo={},
+  afinacion={},
+  bpm={},
+  transponer={0},
+  preferir={auto}
+]{TÍTULO DE LA CANCIÓN}
+\seccion{INTRO:}
+\acordes{[G - D/F# - Em7 - Cadd9] x2}
+\nota{Rasgueo suave o arpegio}
+
+\separacion
+\seccion{VERSO 1:}
+\acordes{[G - D - Em7 - C]}
+Primera línea de la letra
+Segunda línea de la letra
+\acordes{[Am7 - D]}
+Tercera línea que prepara el coro
+
+\separacion
+\seccion{CORO:}
+\acordes{[G - D - Em - C] x2}
+Aquí va el coro principal
+Cada salto de línea del archivo es un verso nuevo
+
+% OPCIONAL: usa \nuevacolumna (o \columnasegunda) para dividir en 2 o 3 columnas.
+% Si tu canción es corta, simplemente borra esta línea y quedará en 1 columna.
+\nuevacolumna
+
+\seccion{VERSO 2:}
+\acordes{[G - D - Em7 - C]}
+Aquí continúa la segunda columna
+Puedes mover \nuevacolumna arriba o abajo para equilibrar
+
+\separacion
+\seccion{OUTRO:}
+\acordes{[Em7 - C - G - D]}
+Cierre de la canción
+\end{cancion}

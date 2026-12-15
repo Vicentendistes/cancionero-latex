@@ -1,0 +1,801 @@
+% ============================================================================
+% configuracion.tex — Motor modular para Cancionero / Setlist en LaTeX
+% Requiere LuaLaTeX (compatible con TeX Live, MiKTeX y Overleaf).
+% ============================================================================
+
+\usepackage{iftex}
+\ifLuaTeX\else
+  \PackageError{cancionero}{Este proyecto requiere LuaLaTeX}%
+    {Compila con LuaLaTeX (en Overleaf: Menu -> Compiler -> LuaLaTeX).}
+\fi
+
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{adjustbox}
+\usepackage{environ}
+\usepackage{multicol}
+\usepackage{needspace}
+\usepackage[unicode,hidelinks,
+  linktoc=all,
+  pdfstartview=Fit,
+  pdfdisplaydoctitle=true,
+  pdfpagelayout=SinglePage]{hyperref}
+\usepackage{bookmark}
+
+\makeatletter
+\let\recogercancion\Collect@Body
+\makeatother
+
+% Cargar motor Lua (ordenamiento de índice, categorías y transposición de acordes)
+\directlua{cancionero = require("cancionero")}
+
+% ============================================================================
+% FUENTES OPEN-SOURCE (SIL OFL) INCLUIDAS EN fuentes/
+% ============================================================================
+\setmainfont{Inter}[
+  Path=fuentes/,
+  Extension=.otf,
+  UprightFont=*-Regular,
+  BoldFont=*-Bold,
+  ItalicFont=*-Italic,
+  BoldItalicFont=*-BoldItalic,
+  Ligatures=TeX
+]
+\newfontfamily\fuentetitulo{Inter-SemiBold.otf}[Path=fuentes/]
+\setmonofont{IBMPlexMono-Regular.otf}[Path=fuentes/, Scale=0.84]
+
+% ============================================================================
+% AJUSTES BASE DE COMPOSICIÓN
+% ============================================================================
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\topskip}{0pt}
+\setlength{\multicolsep}{0pt}
+\setlength{\columnseprule}{0pt}
+
+% ============================================================================
+% VARIABLES DE CONFIGURACIÓN GLOBAL (MODULARES)
+% ============================================================================
+\ExplSyntaxOn
+
+% Metadatos del cancionero
+\tl_new:N \g_cancionero_titulo_tl
+\tl_new:N \g_cancionero_subtitulo_tl
+\tl_new:N \g_cancionero_autor_tl
+\tl_gset:Nn \g_cancionero_titulo_tl {Setlist}
+\tl_gset:Nn \g_cancionero_subtitulo_tl {}
+\tl_gset:Nn \g_cancionero_autor_tl {}
+
+\NewDocumentCommand{\TituloCancionero}{m}{\tl_gset:Nn \g_cancionero_titulo_tl {#1}}
+\NewDocumentCommand{\SubtituloCancionero}{m}{\tl_gset:Nn \g_cancionero_subtitulo_tl {#1}}
+\NewDocumentCommand{\AutorCancionero}{m}{\tl_gset:Nn \g_cancionero_autor_tl {#1}}
+
+% Comportamiento general
+\tl_new:N \g_cancionero_orden_tl
+\tl_gset:Nn \g_cancionero_orden_tl {manual}
+\bool_new:N \g_cancionero_mostrar_numeros_bool
+\bool_gset_true:N \g_cancionero_mostrar_numeros_bool
+\bool_new:N \g_cancionero_mostrar_volver_bool
+\bool_gset_true:N \g_cancionero_mostrar_volver_bool
+\bool_new:N \g_cancionero_tema_oscuro_bool
+\bool_gset_false:N \g_cancionero_tema_oscuro_bool
+
+\int_new:N \g_cancionero_transponer_global_int
+\int_gset:Nn \g_cancionero_transponer_global_int {0}
+\tl_new:N \g_cancionero_preferir_global_tl
+\tl_gset:Nn \g_cancionero_preferir_global_tl {auto}
+
+\NewDocumentCommand{\OrdenIndice}{m}{\tl_gset:Nn \g_cancionero_orden_tl {#1}}
+\NewDocumentCommand{\TransponerGlobal}{m}{\int_gset:Nn \g_cancionero_transponer_global_int {#1}}
+\NewDocumentCommand{\PreferirAlteraciones}{m}{\tl_gset:Nn \g_cancionero_preferir_global_tl {#1}}
+
+\NewDocumentCommand{\MostrarNumerosIndice}{m}
+  {
+    \str_case:nnF {#1}
+      {
+        {true}{\bool_gset_true:N \g_cancionero_mostrar_numeros_bool}
+        {si}{\bool_gset_true:N \g_cancionero_mostrar_numeros_bool}
+        {false}{\bool_gset_false:N \g_cancionero_mostrar_numeros_bool}
+        {no}{\bool_gset_false:N \g_cancionero_mostrar_numeros_bool}
+      }
+      {\PackageWarning{cancionero}{Valor~desconocido~para~MostrarNumerosIndice:~#1}}
+  }
+
+\NewDocumentCommand{\MostrarBotonVolver}{m}
+  {
+    \str_case:nnF {#1}
+      {
+        {true}{\bool_gset_true:N \g_cancionero_mostrar_volver_bool}
+        {si}{\bool_gset_true:N \g_cancionero_mostrar_volver_bool}
+        {false}{\bool_gset_false:N \g_cancionero_mostrar_volver_bool}
+        {no}{\bool_gset_false:N \g_cancionero_mostrar_volver_bool}
+      }
+      {\PackageWarning{cancionero}{Valor~desconocido~para~MostrarBotonVolver:~#1}}
+  }
+
+% Tipografía y espaciado de canciones
+\tl_new:N \g_cancionero_tamano_letra_tl
+\tl_new:N \g_cancionero_interlineado_tl
+\tl_new:N \g_cancionero_tamano_titulo_tl
+\tl_new:N \g_cancionero_interlineado_titulo_tl
+\tl_new:N \g_cancionero_espacio_titulo_tl
+\tl_new:N \g_cancionero_espacio_estrofa_tl
+
+\tl_gset:Nn \g_cancionero_tamano_letra_tl {10.5}
+\tl_gset:Nn \g_cancionero_interlineado_tl {12.6}
+\tl_gset:Nn \g_cancionero_tamano_titulo_tl {12.5}
+\tl_gset:Nn \g_cancionero_interlineado_titulo_tl {15.5}
+\tl_gset:Nn \g_cancionero_espacio_titulo_tl {6pt}
+\tl_gset:Nn \g_cancionero_espacio_estrofa_tl {10}
+
+% Tipografía y columnas del índice
+\int_new:N \g_cancionero_indice_columnas_int
+\tl_new:N \g_cancionero_indice_tamano_tl
+\tl_new:N \g_cancionero_indice_interlineado_tl
+\tl_new:N \g_cancionero_indice_espacio_item_tl
+\tl_new:N \g_cancionero_indice_titulo_tamano_tl
+\tl_new:N \g_cancionero_indice_titulo_interlineado_tl
+
+\int_gset:Nn \g_cancionero_indice_columnas_int {1}
+\tl_gset:Nn \g_cancionero_indice_tamano_tl {11.5}
+\tl_gset:Nn \g_cancionero_indice_interlineado_tl {15.5}
+\tl_gset:Nn \g_cancionero_indice_espacio_item_tl {5pt}
+\tl_gset:Nn \g_cancionero_indice_titulo_tamano_tl {22}
+\tl_gset:Nn \g_cancionero_indice_titulo_interlineado_tl {27}
+
+% Alias legacy por compatibilidad
+\newcommand{\TamanoLetra}{\g_cancionero_tamano_letra_tl}
+\newcommand{\Interlineado}{\g_cancionero_interlineado_tl}
+\newcommand{\TamanoTitulo}{\g_cancionero_tamano_titulo_tl}
+\newcommand{\InterlineadoTitulo}{\g_cancionero_interlineado_titulo_tl}
+
+% ============================================================================
+% TEMAS VISUALES (clasico | color | oscuro)
+% ============================================================================
+\definecolor{CancioneroFondo}{HTML}{FFFFFF}
+\definecolor{CancioneroTexto}{HTML}{111111}
+\definecolor{CancioneroTitulo}{HTML}{000000}
+\definecolor{CancioneroAcordes}{HTML}{000000}
+\definecolor{CancioneroSeccion}{HTML}{333333}
+\definecolor{CancioneroMeta}{HTML}{555555}
+\definecolor{CancioneroLinea}{HTML}{D4D4D8}
+
+\NewDocumentCommand{\Tema}{m}
+  {
+    \str_case:nnF {#1}
+      {
+        {clasico}{
+          \bool_gset_false:N \g_cancionero_tema_oscuro_bool
+          \definecolor{CancioneroFondo}{HTML}{FFFFFF}
+          \definecolor{CancioneroTexto}{HTML}{111111}
+          \definecolor{CancioneroTitulo}{HTML}{000000}
+          \definecolor{CancioneroAcordes}{HTML}{000000}
+          \definecolor{CancioneroSeccion}{HTML}{333333}
+          \definecolor{CancioneroMeta}{HTML}{555555}
+          \definecolor{CancioneroLinea}{HTML}{D4D4D8}
+        }
+        {color}{
+          \bool_gset_false:N \g_cancionero_tema_oscuro_bool
+          \definecolor{CancioneroFondo}{HTML}{FFFFFF}
+          \definecolor{CancioneroTexto}{HTML}{18181B}
+          \definecolor{CancioneroTitulo}{HTML}{0F172A}
+          \definecolor{CancioneroAcordes}{HTML}{1D4ED8}
+          \definecolor{CancioneroSeccion}{HTML}{475569}
+          \definecolor{CancioneroMeta}{HTML}{64748B}
+          \definecolor{CancioneroLinea}{HTML}{CBD5E1}
+        }
+        {oscuro}{
+          \bool_gset_true:N \g_cancionero_tema_oscuro_bool
+          \definecolor{CancioneroFondo}{HTML}{111318}
+          \definecolor{CancioneroTexto}{HTML}{F1F5F9}
+          \definecolor{CancioneroTitulo}{HTML}{FFFFFF}
+          \definecolor{CancioneroAcordes}{HTML}{FBBF24}
+          \definecolor{CancioneroSeccion}{HTML}{94A3B8}
+          \definecolor{CancioneroMeta}{HTML}{94A3B8}
+          \definecolor{CancioneroLinea}{HTML}{2E3440}
+        }
+      }
+      {\PackageError{cancionero}{Tema~desconocido:~#1}{Usa~clasico,~color~u~oscuro.}}
+  }
+
+% ============================================================================
+% CLAVES MODULARES: \ConfigurarPagina, \ConfigurarTexto, \ConfigurarIndice
+% ============================================================================
+\keys_define:nn { cancionero/pagina }
+  {
+    ancho      .code:n = {\geometry{paperwidth=#1}},
+    alto       .code:n = {\geometry{paperheight=#1}},
+    margen     .code:n = {\geometry{left=#1,right=#1,top=#1,bottom=#1}},
+    margen-izq .code:n = {\geometry{left=#1}},
+    margen-der .code:n = {\geometry{right=#1}},
+    margen-sup .code:n = {\geometry{top=#1}},
+    margen-inf .code:n = {\geometry{bottom=#1}},
+  }
+\NewDocumentCommand{\ConfigurarPagina}{m}
+  {\keys_set:nn { cancionero/pagina } {#1}}
+
+\keys_define:nn { cancionero/texto }
+  {
+    tamano              .tl_gset:N = \g_cancionero_tamano_letra_tl,
+    interlineado        .tl_gset:N = \g_cancionero_interlineado_tl,
+    tamano-titulo       .tl_gset:N = \g_cancionero_tamano_titulo_tl,
+    interlineado-titulo .tl_gset:N = \g_cancionero_interlineado_titulo_tl,
+    espacio-titulo      .tl_gset:N = \g_cancionero_espacio_titulo_tl,
+    espacio-estrofa     .tl_gset:N = \g_cancionero_espacio_estrofa_tl,
+    separacion-columnas .code:n    = {\setlength{\columnsep}{#1}},
+  }
+\NewDocumentCommand{\ConfigurarTexto}{m}
+  {\keys_set:nn { cancionero/texto } {#1}}
+
+\keys_define:nn { cancionero/indice }
+  {
+    columnas            .int_gset:N = \g_cancionero_indice_columnas_int,
+    tamano              .tl_gset:N  = \g_cancionero_indice_tamano_tl,
+    interlineado        .tl_gset:N  = \g_cancionero_indice_interlineado_tl,
+    espacio-item        .tl_gset:N  = \g_cancionero_indice_espacio_item_tl,
+    tamano-titulo       .tl_gset:N  = \g_cancionero_indice_titulo_tamano_tl,
+    interlineado-titulo .tl_gset:N  = \g_cancionero_indice_titulo_interlineado_tl,
+  }
+\NewDocumentCommand{\ConfigurarIndice}{m}
+  {\keys_set:nn { cancionero/indice } {#1}}
+
+% ============================================================================
+% PRESETS DE FORMATO DE PÁGINA (\FormatoPagina{...})
+% ============================================================================
+\NewDocumentCommand{\FormatoPagina}{m}
+  {
+    \str_case:nnF {#1}
+      {
+        {telefono}{
+          \geometry{paperwidth=100mm,paperheight=210mm,
+            left=6mm,right=6mm,top=6mm,bottom=6mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=10.5, interlineado=12.6,
+            tamano-titulo=12.5, interlineado-titulo=15.5,
+            espacio-titulo=6pt, espacio-estrofa=10,
+            separacion-columnas=4mm
+          }
+          \ConfigurarIndice{
+            columnas=1, tamano=11.5, interlineado=15.5, espacio-item=5pt,
+            tamano-titulo=22, interlineado-titulo=27
+          }
+        }
+        {tablet}{
+          \geometry{paperwidth=148mm,paperheight=210mm,
+            left=9mm,right=9mm,top=9mm,bottom=9mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=11, interlineado=13.4,
+            tamano-titulo=14, interlineado-titulo=17,
+            espacio-titulo=7pt, espacio-estrofa=10.5,
+            separacion-columnas=6mm
+          }
+          \ConfigurarIndice{
+            columnas=1, tamano=12, interlineado=16.5, espacio-item=5.5pt,
+            tamano-titulo=24, interlineado-titulo=30
+          }
+        }
+        {carta}{
+          \geometry{paperwidth=215.9mm,paperheight=279.4mm,
+            left=14mm,right=14mm,top=13mm,bottom=13mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=11, interlineado=13.6,
+            tamano-titulo=15, interlineado-titulo=18.5,
+            espacio-titulo=8pt, espacio-estrofa=11,
+            separacion-columnas=8mm
+          }
+          \ConfigurarIndice{
+            columnas=2, tamano=11.5, interlineado=16, espacio-item=5pt,
+            tamano-titulo=26, interlineado-titulo=32
+          }
+        }
+        {a4}{
+          \geometry{paperwidth=210mm,paperheight=297mm,
+            left=14mm,right=14mm,top=13mm,bottom=13mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=11, interlineado=13.6,
+            tamano-titulo=15, interlineado-titulo=18.5,
+            espacio-titulo=8pt, espacio-estrofa=11,
+            separacion-columnas=8mm
+          }
+          \ConfigurarIndice{
+            columnas=2, tamano=11.5, interlineado=16, espacio-item=5pt,
+            tamano-titulo=26, interlineado-titulo=32
+          }
+        }
+        {carta-horizontal}{
+          \geometry{paperwidth=279.4mm,paperheight=215.9mm,
+            left=12mm,right=12mm,top=11mm,bottom=11mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=10.5, interlineado=13,
+            tamano-titulo=14.5, interlineado-titulo=18,
+            espacio-titulo=7pt, espacio-estrofa=10,
+            separacion-columnas=7mm
+          }
+          \ConfigurarIndice{
+            columnas=2, tamano=11.5, interlineado=15.5, espacio-item=5pt,
+            tamano-titulo=24, interlineado-titulo=30
+          }
+        }
+        {a4-horizontal}{
+          \geometry{paperwidth=297mm,paperheight=210mm,
+            left=12mm,right=12mm,top=11mm,bottom=11mm,
+            headheight=0pt,headsep=0pt,footskip=0pt}
+          \ConfigurarTexto{
+            tamano=10.5, interlineado=13,
+            tamano-titulo=14.5, interlineado-titulo=18,
+            espacio-titulo=7pt, espacio-estrofa=10,
+            separacion-columnas=7mm
+          }
+          \ConfigurarIndice{
+            columnas=2, tamano=11.5, interlineado=15.5, espacio-item=5pt,
+            tamano-titulo=24, interlineado-titulo=30
+          }
+        }
+      }
+      {\PackageError{cancionero}{Formato~de~pagina~desconocido:~#1}%
+        {Usa~telefono,~tablet,~carta,~a4,~carta-horizontal~o~a4-horizontal.}}
+  }
+
+% Preset inicial por defecto
+\FormatoPagina{telefono}
+
+% Aplicar metadatos del PDF y colores al comenzar el documento
+\AtBeginDocument{
+  \hypersetup{
+    pdftitle={\g_cancionero_titulo_tl},
+    pdfauthor={\g_cancionero_autor_tl}
+  }
+  \bool_if:NT \g_cancionero_tema_oscuro_bool
+    {\pagecolor{CancioneroFondo}}
+  \color{CancioneroTexto}
+}
+
+% ============================================================================
+% COMANDOS DENTRO DE UNA CANCIÓN
+% ============================================================================
+\int_new:N \l_cancion_transponer_activo_int
+\tl_new:N \l_cancion_preferir_activo_tl
+\tl_new:N \l_cancion_tono_activo_tl
+
+\newcommand{\linea}[1]{\noindent #1\par}
+
+\tl_new:N \l_cancion_acordes_tl
+\NewDocumentCommand{\acordes}{m}
+  {
+    \tl_set:Nn \l_cancion_acordes_tl {#1}
+    \regex_replace_all:nnN {\cP\#} {\cO\#} \l_cancion_acordes_tl
+    \linea{%
+      \textbf{\color{CancioneroAcordes}%
+        \directlua{
+          cancionero.print_transposed_chords(
+            "\luaescapestring{\tl_to_str:N \l_cancion_acordes_tl}",
+            \int_use:N \l_cancion_transponer_activo_int,
+            "\luaescapestring{\tl_to_str:N \l_cancion_preferir_activo_tl}",
+            "\luaescapestring{\tl_to_str:N \l_cancion_tono_activo_tl}"
+          )
+        }%
+      }%
+    }
+  }
+
+\NewDocumentCommand{\seccion}{m}
+  {\linea{\color{CancioneroSeccion}{\fuentetitulo #1}}}
+
+\NewDocumentCommand{\nota}{m}
+  {\linea{\textit{\color{CancioneroMeta}#1}}}
+
+\tl_new:N \l_cancion_tab_tl
+\NewDocumentCommand{\tablinea}{m}
+  {
+    \tl_set:Nn \l_cancion_tab_tl {#1}
+    \regex_replace_all:nnN {\cP\#} {\cO\#} \l_cancion_tab_tl
+    \linea{%
+      \texttt{\color{CancioneroMeta}%
+        \directlua{cancionero.print_tab_line("\luaescapestring{\tl_to_str:N \l_cancion_tab_tl}")}%
+      }%
+    }
+  }
+
+\NewDocumentCommand{\separacion}{O{\g_cancionero_espacio_estrofa_tl}}
+  {\par\vspace{#1pt}}
+
+% Marcadores de cambio de columna (todos equivalentes y opcionales)
+\newcommand{\columnasegunda}{}
+\newcommand{\columnatercera}{}
+\newcommand{\nuevacolumna}{}
+
+% ============================================================================
+% METADATOS OPCIONALES POR CANCIÓN
+% ============================================================================
+\tl_new:N \l_cancion_artista_tl
+\tl_new:N \l_cancion_tono_tl
+\tl_new:N \l_cancion_capo_tl
+\tl_new:N \l_cancion_afinacion_tl
+\tl_new:N \l_cancion_bpm_tl
+\tl_new:N \l_cancion_transponer_tl
+\tl_new:N \l_cancion_preferir_tl
+
+\keys_define:nn { cancionero/cancion }
+  {
+    artista    .tl_set:N = \l_cancion_artista_tl,
+    tono       .tl_set:N = \l_cancion_tono_tl,
+    capo       .tl_set:N = \l_cancion_capo_tl,
+    afinacion  .tl_set:N = \l_cancion_afinacion_tl,
+    bpm        .tl_set:N = \l_cancion_bpm_tl,
+    transponer .tl_set:N = \l_cancion_transponer_tl,
+    preferir   .tl_set:N = \l_cancion_preferir_tl,
+  }
+
+\cs_new_protected:Npn \cancionero_reset_meta:
+  {
+    \tl_clear:N \l_cancion_artista_tl
+    \tl_clear:N \l_cancion_tono_tl
+    \tl_clear:N \l_cancion_capo_tl
+    \tl_clear:N \l_cancion_afinacion_tl
+    \tl_clear:N \l_cancion_bpm_tl
+    \tl_set:Nn  \l_cancion_transponer_tl {0}
+    \tl_clear:N \l_cancion_preferir_tl
+  }
+
+% ============================================================================
+% MOTOR DE COMPOSICIÓN DE UNA CANCIÓN (1, 2, 3+ COLUMNAS EN UNA SOLA PÁGINA)
+% ============================================================================
+\newsavebox{\cajaencabezado}
+\newsavebox{\cajacancion}
+\newlength{\anchocolumna}
+\newlength{\alturadisponible}
+\newcounter{cancion}
+
+\newcommand{\prepararcolumna}{%
+  \vspace{0pt}%
+  \fontsize{\g_cancionero_tamano_letra_tl}{\g_cancionero_interlineado_tl}\selectfont
+  \color{CancioneroTexto}%
+  \raggedright
+  \hyphenpenalty=10000\exhyphenpenalty=10000
+  \tolerance=9999\emergencystretch=1em
+  \spaceskip=\fontdimen2\font
+  \frenchspacing
+}
+
+\seq_new:N \l_cancion_columnas_seq
+\tl_new:N \l_cancion_cuerpo_tl
+\seq_new:N \l_cancion_meta_items_seq
+\tl_new:N \l_cancion_shift_label_tl
+
+\cs_new_protected:Npn \cancionero_componer_pagina:nnnn #1 #2 #3 #4
+  % #1 = número de orden (para enlaces), #2 = opciones, #3 = título, #4 = cuerpo
+  {
+    \clearpage
+    \group_begin:
+      \cancionero_reset_meta:
+      \keys_set:nn { cancionero/cancion } {#2}
+
+      % Calcular transposición total = global + canción
+      \int_set:Nn \l_cancion_transponer_activo_int
+        {\g_cancionero_transponer_global_int + \l_cancion_transponer_tl}
+      \tl_if_empty:NTF \l_cancion_preferir_tl
+        {\tl_set_eq:NN \l_cancion_preferir_activo_tl \g_cancionero_preferir_global_tl}
+        {\tl_set_eq:NN \l_cancion_preferir_activo_tl \l_cancion_preferir_tl}
+      \tl_set_eq:NN \l_cancion_tono_activo_tl \l_cancion_tono_tl
+
+      % Ancla y marcador PDF
+      \phantomsection
+      \pdfbookmark[0]{#3}{cancion.#1}
+      \hypertarget{salto.cancion.#1}{}
+
+      % Construir línea de metadatos (solo si se definió alguno)
+      \seq_clear:N \l_cancion_meta_items_seq
+      \tl_if_empty:NF \l_cancion_artista_tl
+        {\seq_put_right:Nx \l_cancion_meta_items_seq {\exp_not:V \l_cancion_artista_tl}}
+      \tl_if_empty:NF \l_cancion_tono_tl
+        {
+          \int_compare:nNnTF {\l_cancion_transponer_activo_int} = {0}
+            {
+              \seq_put_right:Nn \l_cancion_meta_items_seq
+                {Tono:~\directlua{cancionero.print_transposed_key("\luaescapestring{\tl_to_str:N \l_cancion_tono_tl}", 0, "\luaescapestring{\tl_to_str:N \l_cancion_preferir_activo_tl}")}}
+            }
+            {
+              \int_compare:nNnTF {\l_cancion_transponer_activo_int} > {0}
+                {\tl_set:Nx \l_cancion_shift_label_tl {+\int_use:N \l_cancion_transponer_activo_int}}
+                {\tl_set:Nx \l_cancion_shift_label_tl {\int_use:N \l_cancion_transponer_activo_int}}
+              \seq_put_right:Nn \l_cancion_meta_items_seq
+                {Tono:~\directlua{cancionero.print_transposed_key("\luaescapestring{\tl_to_str:N \l_cancion_tono_tl}", \int_use:N \l_cancion_transponer_activo_int, "\luaescapestring{\tl_to_str:N \l_cancion_preferir_activo_tl}")}~(\tl_use:N \l_cancion_shift_label_tl)}
+            }
+        }
+      \tl_if_empty:NT \l_cancion_tono_tl
+        {
+          \int_compare:nNnF {\l_cancion_transponer_activo_int} = {0}
+            {
+              \int_compare:nNnTF {\l_cancion_transponer_activo_int} > {0}
+                {\tl_set:Nx \l_cancion_shift_label_tl {+\int_use:N \l_cancion_transponer_activo_int}}
+                {\tl_set:Nx \l_cancion_shift_label_tl {\int_use:N \l_cancion_transponer_activo_int}}
+              \seq_put_right:Nn \l_cancion_meta_items_seq
+                {Transpuesta:~\tl_use:N \l_cancion_shift_label_tl\ semit.}
+            }
+        }
+      \tl_if_empty:NF \l_cancion_capo_tl
+        {\seq_put_right:Nx \l_cancion_meta_items_seq {Capo~\exp_not:V \l_cancion_capo_tl}}
+      \tl_if_empty:NF \l_cancion_afinacion_tl
+        {\seq_put_right:Nx \l_cancion_meta_items_seq {\exp_not:V \l_cancion_afinacion_tl}}
+      \tl_if_empty:NF \l_cancion_bpm_tl
+        {\seq_put_right:Nx \l_cancion_meta_items_seq {\exp_not:V \l_cancion_bpm_tl\ BPM}}
+
+      % Encabezado fijo de la canción (Título + botón sutil Volver + metadatos)
+      \sbox{\cajaencabezado}{%
+        \begin{minipage}[t]{\textwidth}
+          \vspace{0pt}%
+          \begin{minipage}[b]{\dimexpr\textwidth-16mm\relax}
+            \raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
+            {\fuentetitulo\fontsize{\g_cancionero_tamano_titulo_tl}{\g_cancionero_interlineado_titulo_tl}\selectfont
+              \color{CancioneroTitulo}\noindent #3\par}
+          \end{minipage}%
+          \hfill
+          \begin{minipage}[b]{15mm}
+            \raggedleft
+            \bool_if:NT \g_cancionero_mostrar_volver_bool
+              {
+                \hyperlink{indice.inicio}{%
+                  \fontsize{7.5}{9}\selectfont\color{CancioneroMeta}↑\,Índice%
+                }
+              }
+          \end{minipage}\par
+          \seq_if_empty:NF \l_cancion_meta_items_seq
+            {
+              \vspace{2pt}
+              {\fontsize{8}{10}\selectfont\color{CancioneroMeta}\raggedright
+                \noindent\seq_use:Nn \l_cancion_meta_items_seq {~\textperiodcentered{}~}\par}
+            }
+          \vspace{4pt}
+          {\color{CancioneroLinea}\hrule height 0.4pt}
+          \vspace{\g_cancionero_espacio_titulo_tl}
+        \end{minipage}%
+      }
+
+      % Normalizar sostenidos y unificar marcadores de cambio de columna
+      \tl_set:Nn \l_cancion_cuerpo_tl {#4}
+      \regex_replace_all:nnN {\cP\#} {\cO\#} \l_cancion_cuerpo_tl
+      \tl_replace_all:Nnn \l_cancion_cuerpo_tl {\columnasegunda} {\nuevacolumna}
+      \tl_replace_all:Nnn \l_cancion_cuerpo_tl {\columnatercera} {\nuevacolumna}
+      \seq_set_split:NnV \l_cancion_columnas_seq {\nuevacolumna} \l_cancion_cuerpo_tl
+
+      \int_set:Nn \l_tmpa_int {\seq_count:N \l_cancion_columnas_seq}
+      \int_compare:nNnT {\l_tmpa_int} < {1} {\int_set:Nn \l_tmpa_int {1}}
+
+      % Calcular ancho proporcional para 1, 2, 3... columnas
+      \setlength{\anchocolumna}{%
+        \dimexpr(\textwidth - \columnsep * (\int_use:N \l_tmpa_int - 1)) / \int_use:N \l_tmpa_int\relax
+      }
+
+      % Componer columnas con \obeylines activo para respetar saltos físicos
+      \sbox{\cajacancion}{%
+        \obeylines
+        \int_step_inline:nn {\l_tmpa_int}
+          {
+            \int_compare:nNnT {##1} > {1} {\hspace{\columnsep}}%
+            \begin{minipage}[t]{\anchocolumna}
+              \prepararcolumna
+              \seq_item:Nn \l_cancion_columnas_seq {##1}
+            \end{minipage}%
+          }%
+      }
+
+      \setlength{\alturadisponible}{%
+        \dimexpr\textheight - \ht\cajaencabezado - \dp\cajaencabezado\relax
+      }
+
+      \dim_compare:nNnT
+        {\box_ht:N \cajacancion + \box_dp:N \cajacancion} > {\alturadisponible}
+        {\PackageWarning{cancionero}{La~cancion~'#3'~se~ajusta~automaticamente~para~caber~en~una~pagina}}
+
+      \noindent\usebox{\cajaencabezado}\par\nointerlineskip
+      \noindent\maxsizebox*{\textwidth}{\alturadisponible}{\usebox{\cajacancion}}\par
+    \group_end:
+    \clearpage
+  }
+
+\cs_generate_variant:Nn \cancionero_componer_pagina:nnnn { nvvv, xVVn }
+
+% ============================================================================
+% RECOLECCIÓN EN MEMORIA + ÍNDICE MULTIPÁGINA (\setlist y \categoria)
+% ============================================================================
+\bool_new:N \g_cancionero_en_setlist_bool
+\bool_gset_false:N \g_cancionero_en_setlist_bool
+
+\int_new:N \g_cancionero_total_int
+\int_new:N \g_cancionero_cat_counter_int
+
+\NewDocumentCommand{\categoria}{m}
+  {
+    \bool_if:NT \g_cancionero_en_setlist_bool
+      {
+        \int_gincr:N \g_cancionero_cat_counter_int
+        \tl_clear_new:c { g_cancionero_cat_ \int_use:N \g_cancionero_cat_counter_int _tl }
+        \tl_gset:cn { g_cancionero_cat_ \int_use:N \g_cancionero_cat_counter_int _tl } {#1}
+        \directlua{cancionero.set_category(\int_use:N \g_cancionero_cat_counter_int)}
+      }
+  }
+
+\tl_new:N \l_cancion_captura_opts_tl
+\tl_new:N \l_cancion_captura_titulo_tl
+\tl_new:N \l_cancion_tmp_artista_tl
+
+\cs_new_protected:Npn \cancionero_guardar_cancion:n #1
+  {
+    \bool_if:NTF \g_cancionero_en_setlist_bool
+      {
+        \int_gincr:N \g_cancionero_total_int
+        \tl_clear_new:c { g_cancionero_opts_ \int_use:N \g_cancionero_total_int _tl }
+        \tl_clear_new:c { g_cancionero_titulo_ \int_use:N \g_cancionero_total_int _tl }
+        \tl_clear_new:c { g_cancionero_artista_ \int_use:N \g_cancionero_total_int _tl }
+        \tl_clear_new:c { g_cancionero_cuerpo_ \int_use:N \g_cancionero_total_int _tl }
+
+        \tl_gset_eq:cN { g_cancionero_opts_ \int_use:N \g_cancionero_total_int _tl } \l_cancion_captura_opts_tl
+        \tl_gset_eq:cN { g_cancionero_titulo_ \int_use:N \g_cancionero_total_int _tl } \l_cancion_captura_titulo_tl
+        \tl_gset:cn { g_cancionero_cuerpo_ \int_use:N \g_cancionero_total_int _tl } {#1}
+
+        % Extraer artista de las opciones para el índice y ordenamiento
+        \group_begin:
+          \cancionero_reset_meta:
+          \exp_args:Nnx \keys_set:nn { cancionero/cancion } {\exp_not:V \l_cancion_captura_opts_tl}
+          \tl_gset_eq:cN { g_cancionero_artista_ \int_use:N \g_cancionero_total_int _tl } \l_cancion_artista_tl
+        \group_end:
+
+        \tl_set_eq:Nc \l_cancion_tmp_artista_tl { g_cancionero_artista_ \int_use:N \g_cancionero_total_int _tl }
+        \directlua{
+          cancionero.register_song(
+            \int_use:N \g_cancionero_total_int,
+            "\luaescapestring{\tl_to_str:N \l_cancion_captura_titulo_tl}",
+            "\luaescapestring{\tl_to_str:N \l_cancion_tmp_artista_tl}"
+          )
+        }
+      }
+      {
+        % Uso individual fuera de \setlist
+        \stepcounter{cancion}
+        \cancionero_componer_pagina:xVVn
+          {\thecancion}
+          \l_cancion_captura_opts_tl
+          \l_cancion_captura_titulo_tl
+          {#1}
+      }
+  }
+
+\NewDocumentEnvironment{cancion}{O{} m}
+  {
+    \tl_set:Nn \l_cancion_captura_opts_tl {#1}
+    \tl_set:Nn \l_cancion_captura_titulo_tl {#2}
+    \obeylines
+    \recogercancion\cancionero_guardar_cancion:n
+  }
+  {}
+
+% Callbacks llamados desde Lua para imprimir el índice multipágina y las canciones
+\NewDocumentCommand{\cancioneroIndiceCategoriaTexto}{m}
+  {
+    \par\addvspace{11pt}
+    \needspace{3\baselineskip}
+    {\fuentetitulo\fontsize{9.5}{12}\selectfont\color{CancioneroMeta}\noindent\MakeUppercase{#1}\par}
+    \nopagebreak\vspace{2pt}
+    {\color{CancioneroLinea}\hrule height 0.35pt}
+    \nopagebreak\vspace{3pt}
+  }
+
+\NewDocumentCommand{\cancioneroIndiceCategoriaPorId}{m}
+  {
+    \cancioneroIndiceCategoriaTexto{\tl_use:c { g_cancionero_cat_ #1 _tl }}
+  }
+
+\NewDocumentCommand{\cancioneroIndiceCategoriaArtista}{m}
+  {
+    \cancioneroIndiceCategoriaTexto{\tl_use:c { g_cancionero_artista_ #1 _tl }}
+  }
+
+\NewDocumentCommand{\cancioneroIndiceFila}{m m m}
+  % #1 = número mostrado, #2 = id interno, #3 = 1 mostrar artista / 0 ocultar
+  {
+    \par\addvspace{\g_cancionero_indice_espacio_item_tl}
+    \group_begin:
+      \bool_if:NTF \g_cancionero_mostrar_numeros_bool
+        {
+          \hangindent=2.1em\hangafter=1
+          \noindent
+          \hyperlink{salto.cancion.#1}{%
+            \makebox[2.1em][l]{\color{CancioneroMeta}#1}%
+            {\color{CancioneroTexto}\tl_use:c { g_cancionero_titulo_ #2 _tl }}%
+            \int_compare:nNnT {#3} = {1}
+              {
+                \tl_if_empty:cF { g_cancionero_artista_ #2 _tl }
+                  {\hspace{0.45em}{\fontsize{8.5}{11}\selectfont\color{CancioneroMeta}---~\tl_use:c { g_cancionero_artista_ #2 _tl }}}
+              }%
+          }\par
+        }
+        {
+          \hangindent=0.8em\hangafter=1
+          \noindent
+          \hyperlink{salto.cancion.#1}{%
+            {\color{CancioneroTexto}\tl_use:c { g_cancionero_titulo_ #2 _tl }}%
+            \int_compare:nNnT {#3} = {1}
+              {
+                \tl_if_empty:cF { g_cancionero_artista_ #2 _tl }
+                  {\hspace{0.45em}{\fontsize{8.5}{11}\selectfont\color{CancioneroMeta}---~\tl_use:c { g_cancionero_artista_ #2 _tl }}}
+              }%
+          }\par
+        }
+    \group_end:
+  }
+
+\NewDocumentCommand{\cancioneroRenderizarCancion}{m m}
+  % #1 = número de orden, #2 = id interno
+  {
+    \cancionero_componer_pagina:nvvv
+      {#1}
+      { g_cancionero_opts_ #2 _tl }
+      { g_cancionero_titulo_ #2 _tl }
+      { g_cancionero_cuerpo_ #2 _tl }
+  }
+
+% Comando principal \setlist{ ... } (alias \cancionero{ ... })
+\NewDocumentCommand{\setlist}{+m}
+  {
+    \int_gzero:N \g_cancionero_total_int
+    \int_gzero:N \g_cancionero_cat_counter_int
+    \directlua{cancionero.reset()}
+
+    % Pasada 1: recoger todas las canciones y categorías en memoria
+    \bool_gset_true:N \g_cancionero_en_setlist_bool
+    #1
+    \bool_gset_false:N \g_cancionero_en_setlist_bool
+
+    % Portada e índice (fluye automáticamente a múltiples páginas si hay muchas canciones)
+    \clearpage
+    \phantomsection
+    \hypertarget{indice.inicio}{}
+    \pdfbookmark[0]{\g_cancionero_titulo_tl}{indice}
+
+    {\fuentetitulo\fontsize{\g_cancionero_indice_titulo_tamano_tl}{\g_cancionero_indice_titulo_interlineado_tl}\selectfont
+      \color{CancioneroTitulo}\raggedright\noindent\g_cancionero_titulo_tl\par}
+
+    \tl_if_empty:NF \g_cancionero_subtitulo_tl
+      {
+        \vspace{2pt}
+        {\fontsize{10.5}{13.5}\selectfont\color{CancioneroMeta}\raggedright\noindent\g_cancionero_subtitulo_tl\par}
+      }
+    \tl_if_empty:NF \g_cancionero_autor_tl
+      {
+        \vspace{1pt}
+        {\fontsize{9}{12}\selectfont\color{CancioneroMeta}\raggedright\noindent\g_cancionero_autor_tl\par}
+      }
+
+    \vspace{5pt}
+    {\color{CancioneroLinea}\hrule height 0.6pt}
+    \vspace{8pt}
+
+    \group_begin:
+      \fontsize{\g_cancionero_indice_tamano_tl}{\g_cancionero_indice_interlineado_tl}\selectfont
+      \raggedright
+      \hyphenpenalty=10000\exhyphenpenalty=10000
+      \int_compare:nNnTF {\g_cancionero_indice_columnas_int} > {1}
+        {
+          \begin{multicols}{\int_use:N \g_cancionero_indice_columnas_int}
+            \directlua{cancionero.emit_index("\luaescapestring{\tl_to_str:N \g_cancionero_orden_tl}")}
+          \end{multicols}
+        }
+        {
+          \directlua{cancionero.emit_index("\luaescapestring{\tl_to_str:N \g_cancionero_orden_tl}")}
+        }
+    \group_end:
+
+    % Pasada 2: componer cada canción en una sola página en el mismo orden del índice
+    \directlua{cancionero.emit_songs()}
+  }
+
+\NewDocumentCommand{\cancionero}{+m}{\setlist{#1}}
+
+\ExplSyntaxOff

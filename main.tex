@@ -1,0 +1,82 @@
+% !TeX program = lualatex
+% ============================================================================
+% main.tex — Archivo principal de tu Cancionero / Setlist
+% Compilar con LuaLaTeX (en Overleaf: Menu -> Compiler -> LuaLaTeX).
+% ============================================================================
+\documentclass[10pt]{article}
+\input{configuracion}
+
+% ============================================================================
+% 1. DATOS DEL CANCIONERO
+% ============================================================================
+\TituloCancionero{Mi Cancionero}
+\SubtituloCancionero{Repertorio y ensayos}  % Deja {} si no quieres subtítulo
+\AutorCancionero{}                          % Opcional (portada y metadatos del PDF)
+
+% ============================================================================
+% 2. FORMATO, TEMA Y ORDEN (Presets modulares)
+% ============================================================================
+% Presets de página:
+%   telefono          (100 x 210 mm vertical, ideal para celular)
+%   tablet            (A5 vertical, 148 x 210 mm)
+%   carta             (Letter vertical, ideal para imprimir)
+%   a4                (A4 vertical, ideal para imprimir)
+%   carta-horizontal  (Letter horizontal / landscape, 2 o 3 columnas)
+%   a4-horizontal     (A4 horizontal / landscape, 2 o 3 columnas)
+\FormatoPagina{telefono}
+
+% Tema visual: clasico | color | oscuro
+\Tema{clasico}
+
+% Orden del índice y canciones:
+%   manual     = respeta exactamente el orden de abajo (ideal para un setlist)
+%   alfabetico = ordena automáticamente por título (ideal para cancioneros grandes)
+%   artista    = agrupa y ordena automáticamente por artista y luego por título
+\OrdenIndice{manual}
+
+% Numeración en el índice (1, 2, 3...): true | false
+\MostrarNumerosIndice{true}
+
+% Botón sutil "↑ Índice" en la esquina superior derecha de cada canción: true | false
+\MostrarBotonVolver{true}
+
+% Transposición global en semitonos (0 = sin cambios; se suma a la de cada canción)
+\TransponerGlobal{0}
+
+% Alteraciones al transponer: auto | sostenidos | bemoles
+\PreferirAlteraciones{auto}
+
+% ============================================================================
+% 3. AJUSTES FINOS OPCIONALES (sobrescriben el preset elegido arriba)
+% ============================================================================
+% Descomenta solo lo que quieras ajustar:
+% \ConfigurarPagina{ancho=100mm, alto=210mm, margen=6mm}
+% \ConfigurarTexto{tamano=10.5, interlineado=12.6, tamano-titulo=12.5, separacion-columnas=4mm}
+% \ConfigurarIndice{columnas=1, tamano=11.5, interlineado=15.5, espacio-item=5pt}
+
+% ============================================================================
+% 4. LISTA DE CANCIONES (Setlist o Cancionero completo)
+% ============================================================================
+\begin{document}
+
+\setlist{
+
+  % Puedes usar \categoria{...} para separar por temas, bloques o estilos
+  % (solo se muestra cuando \OrdenIndice{manual}; en modo 'artista' se agrupa por artista).
+  % Si prefieres un setlist plano sin secciones, simplemente borra las líneas \categoria.
+
+  \categoria{Ejemplos rápidos}
+  \input{ejemplos/01_ejemplo_corto}
+  \input{ejemplos/02_ejemplo_completo}
+
+  \categoria{Transposición automática}
+  \input{ejemplos/03_ejemplo_transposicion}
+
+  % Para agregar tus propias canciones:
+  % 1. Copia plantillas/nueva_cancion.tex dentro de canciones/
+  % 2. Edita su título, metadatos, acordes y letra
+  % 3. Añade aquí: \input{canciones/nombre_del_archivo}
+
+}
+
+\end{document}
